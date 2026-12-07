@@ -1,0 +1,1876 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Optical Neural Network Simulator — Chromatic Computing Lab</title>
+  <style>
+    :root {
+      --bg-deep: #07090f;
+      --bg-panel: #0e121d;
+      --bg-card: #151b2b;
+      --bg-hover: #1d253a;
+      --border: #26304a;
+      --text-main: #e9eefb;
+      --text-muted: #8b98b8;
+      --accent: #4ea8ff;
+      --accent-glow: rgba(78, 168, 255, 0.25);
+      --danger: #ff5c77;
+      --success: #38e59c;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* Top Toolbar */
+    header {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-right: 10px;
+    }
+
+    .brand-orb {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: conic-gradient(from 0deg, #ff0040, #ffaa00, #00ff66, #00ccff, #7744ff, #ff0040);
+      box-shadow: 0 0 14px rgba(120, 200, 255, 0.5);
+    }
+
+    .brand h1 {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0;
+      letter-spacing: 0.3px;
+    }
+
+    .brand span {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: block;
+    }
+
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding-left: 10px;
+      border-left: 1px solid var(--border);
+    }
+
+    label.inline-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    select, button {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    select:hover, button:hover {
+      background: var(--bg-hover);
+      border-color: #3d4d75;
+    }
+
+    button.primary {
+      background: #17355c;
+      border-color: #2f6db8;
+      color: #cfe6ff;
+    }
+
+    button.primary:hover {
+      background: #1e467a;
+    }
+
+    button.active-mode {
+      background: #154e3c;
+      border-color: var(--success);
+      color: #d6ffef;
+      box-shadow: 0 0 12px rgba(56, 229, 156, 0.3);
+    }
+
+    button.danger {
+      color: #ff9aab;
+      border-color: #5a2634;
+      background: #241118;
+    }
+
+    button.danger:hover {
+      background: #3a1824;
+      border-color: var(--danger);
+    }
+
+    /* Main Workspace */
+    .workspace {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      position: relative;
+    }
+
+    .canvas-wrap {
+      flex: 1;
+      position: relative;
+      overflow: auto;
+      background:
+        radial-gradient(circle at 20% 25%, rgba(30, 55, 110, 0.15), transparent 45%),
+        radial-gradient(circle at 80% 75%, rgba(90, 25, 80, 0.12), transparent 45%),
+        linear-gradient(to right, rgba(255,255,255,0.025) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.025) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+    }
+
+    svg#networkSvg {
+      display: block;
+      min-width: 100%;
+      min-height: 100%;
+    }
+
+    .mode-banner {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(16, 48, 38, 0.94);
+      border: 1px solid var(--success);
+      color: #d5ffef;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+      z-index: 15;
+      display: none;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .mode-banner.visible {
+      display: flex;
+    }
+
+    .toast {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+      background: rgba(21, 27, 43, 0.95);
+      border: 1px solid var(--accent);
+      color: var(--text-main);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      z-index: 20;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+
+    /* Right Inspector */
+    aside.inspector {
+      width: 340px;
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 14px;
+      gap: 14px;
+      z-index: 10;
+    }
+
+    .panel-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .panel-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .badge {
+      background: rgba(78, 168, 255, 0.14);
+      color: #8cc8ff;
+      border: 1px solid rgba(78, 168, 255, 0.3);
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .color-control {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .color-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    input[type="color"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 44px;
+      height: 34px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: transparent;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    input[type="color"]::-webkit-color-swatch-wrapper {
+      padding: 2px;
+    }
+
+    input[type="color"]::-webkit-color-swatch {
+      border-radius: 5px;
+      border: none;
+    }
+
+    input[type="text"].hex-input {
+      flex: 1;
+      background: var(--bg-deep);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text-main);
+      padding: 7px 9px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+    }
+
+    .swatches {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 5px;
+    }
+
+    .swatch-btn {
+      height: 22px;
+      padding: 0;
+      border-radius: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .swatch-btn:hover {
+      transform: scale(1.1);
+    }
+
+    .slider-row {
+      display: grid;
+      grid-template-columns: 22px 1fr 34px;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .equation-box {
+      background: var(--bg-deep);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .eq-line {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 7px;
+      font-size: 11px;
+      font-family: ui-monospace, monospace;
+    }
+
+    .chip-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      flex-shrink: 0;
+    }
+
+    .signal-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 165px;
+      overflow-y: auto;
+    }
+
+    .signal-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-deep);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .signal-item:hover {
+      border-color: var(--accent);
+    }
+
+    .hint {
+      font-size: 11px;
+      line-height: 1.45;
+      color: var(--text-muted);
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* SVG Interactive Styling */
+    .node-group {
+      cursor: pointer;
+    }
+
+    .node-group:hover .node-hover-ring {
+      opacity: 0.7;
+    }
+
+    .edge-group {
+      cursor: pointer;
+    }
+
+    .svg-btn {
+      cursor: pointer;
+    }
+
+    .svg-btn:hover rect {
+      fill: #243152;
+      stroke: #4ea8ff;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <div class="brand-orb"></div>
+      <div>
+        <h1>Optical Neural Network Simulator</h1>
+        <span>Chromatic Weights · Additive Photon Mixing · Color Bias &amp; Nonlinearity</span>
+      </div>
+    </div>
+
+    <div class="toolbar-group">
+      <label class="inline-label" for="presetSelect">Preset</label>
+      <select id="presetSelect">
+        <option value="redBlueGreen">Red × Blue = Green Demo</option>
+        <option value="rgbMixer">RGB Additive Light Mixer</option>
+        <option value="prismCascade">3-Layer Optical Prism Cascade</option>
+        <option value="minimal">Minimal Sandbox (1 → 1)</option>
+      </select>
+    </div>
+
+    <div class="toolbar-group">
+      <button id="addLayerBtn" class="primary" title="Insert a new hidden layer">+ Hidden Layer</button>
+      <button id="removeLayerBtn" title="Remove last hidden layer">- Layer</button>
+      <button id="connectModeBtn" class="primary" title="Click two neurons to create a colored weight">+ Add Weight</button>
+    </div>
+
+    <div class="toolbar-group">
+      <label class="inline-label" for="multRuleSelect">Optics</label>
+      <select id="multRuleSelect" title="Optical multiplication color rule">
+        <option value="triad">Triad Interference (Red×Blue→Green)</option>
+        <option value="additiveHue">Chromatic Phase Sum</option>
+        <option value="subtractive">Dichroic Filter Multiply</option>
+      </select>
+
+      <label class="inline-label" for="nlModeSelect">Activation</label>
+      <select id="nlModeSelect" title="Optical nonlinearity curve">
+        <option value="dichroicSigmoid">Dichroic Sigmoid</option>
+        <option value="resonantGate">Resonant Hue Gate</option>
+        <option value="opticalRelu">Optical Threshold ReLU</option>
+      </select>
+    </div>
+
+    <div class="toolbar-group">
+      <button id="animateToggleBtn" class="active-mode">Photons: ON</button>
+      <button id="randomizeBtn">Randomize Colors</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <div class="canvas-wrap" id="canvasWrap">
+      <div class="mode-banner" id="modeBanner">
+        <span id="modeBannerText">Connect Mode: Click a source neuron...</span>
+        <button id="cancelConnectBtn" style="padding:3px 9px;font-size:11px;">Cancel</button>
+      </div>
+
+      <svg id="networkSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+
+      <div class="toast" id="toast"></div>
+    </div>
+
+    <aside class="inspector" id="inspector">
+      <!-- Populated dynamically -->
+    </aside>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. COLOR THEORY & OPTICAL MATH ENGINE
+    // =========================================================================
+
+    const PRESET_SWATCHES = [
+      "#ff0000", // Strong Red
+      "#00ff00", // Pure Green
+      "#0000ff", // Pure Blue
+      "#00ffff", // Cyan
+      "#ff00ff", // Magenta
+      "#ffff00", // Yellow
+      "#ffffff", // White (Neutral)
+      "#000000"  // Black (Off / Zero)
+    ];
+
+    function clamp01(v) {
+      return Math.max(0, Math.min(1, v));
+    }
+
+    function hexToRgb(hex) {
+      const clean = (hex || "#000000").replace("#", "");
+      const full = clean.length === 3
+        ? clean.split("").map(c => c + c).join("")
+        : clean.padEnd(6, "0").slice(0, 6);
+      const n = parseInt(full, 16);
+      if (Number.isNaN(n)) return [0, 0, 0];
+      return [
+        ((n >> 16) & 255) / 255,
+        ((n >> 8) & 255) / 255,
+        (n & 255) / 255
+      ];
+    }
+
+    function rgbToHex(rgb) {
+      const toByte = x => Math.round(clamp01(x) * 255).toString(16).padStart(2, "0");
+      return "#" + toByte(rgb[0]) + toByte(rgb[1]) + toByte(rgb[2]);
+    }
+
+    function rgbToHsv(rgb) {
+      const [r, g, b] = rgb.map(clamp01);
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      const d = max - min;
+      let h = 0;
+      const s = max === 0 ? 0 : d / max;
+      const v = max;
+
+      if (d !== 0) {
+        if (max === r) h = ((g - b) / d) % 6;
+        else if (max === g) h = (b - r) / d + 2;
+        else h = (r - g) / d + 4;
+        h *= 60;
+        if (h < 0) h += 360;
+      }
+      return { h, s, v };
+    }
+
+    function hsvToRgb(h, s, v) {
+      h = ((h % 360) + 360) % 360;
+      s = clamp01(s);
+      v = clamp01(v);
+      const c = v * s;
+      const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+      const m = v - c;
+      let r1 = 0, g1 = 0, b1 = 0;
+      if (h < 60) [r1, g1, b1] = [c, x, 0];
+      else if (h < 120) [r1, g1, b1] = [x, c, 0];
+      else if (h < 180) [r1, g1, b1] = [0, c, x];
+      else if (h < 240) [r1, g1, b1] = [0, x, c];
+      else if (h < 300) [r1, g1, b1] = [x, 0, c];
+      else [r1, g1, b1] = [c, 0, x];
+      return [r1 + m, g1 + m, b1 + m];
+    }
+
+    function lerpAngle(a, b, t) {
+      const diff = ((((b - a) % 360) + 540) % 360) - 180;
+      return (((a + diff * t) % 360) + 360) % 360;
+    }
+
+    function describeHue(rgb) {
+      const { h, s, v } = rgbToHsv(rgb);
+      if (v < 0.04) return "Black (Off)";
+      if (s < 0.12) return v > 0.85 ? "White" : "Gray";
+      const names = [
+        [15, "Red"], [45, "Orange"], [75, "Yellow"], [105, "Lime"],
+        [145, "Green"], [175, "Teal"], [195, "Cyan"], [225, "Azure"],
+        [255, "Blue"], [285, "Violet"], [325, "Magenta"], [345, "Rose"], [361, "Red"]
+      ];
+      const name = names.find(([limit]) => h < limit)[1];
+      return `${Math.round(h)}° ${name}`;
+    }
+
+    /**
+     * Optical Weight Multiplication:
+     * Default "triad" mode obeys:
+     *   Strong Red (0°) × Blue (240°) -> Green (120°)
+     *   Strong Red (0°) × Green (120°) -> Blue (240°)
+     *   Green (120°) × Blue (240°) -> Red (0°)
+     *   Neutral White (S=0) passes input hue unchanged; Black (V=0) blocks light.
+     */
+    function multiplyOpticalColors(inHex, weightHex, gain, rule) {
+      const inRgb = hexToRgb(inHex);
+      const wRgb = hexToRgb(weightHex);
+
+      if (rule === "subtractive") {
+        // Pure RGB channel attenuation (classical filter multiplication)
+        return rgbToHex([
+          clamp01(inRgb[0] * wRgb[0] * gain),
+          clamp01(inRgb[1] * wRgb[1] * gain),
+          clamp01(inRgb[2] * wRgb[2] * gain)
+        ]);
+      }
+
+      const inHsv = rgbToHsv(inRgb);
+      const wHsv = rgbToHsv(wRgb);
+      const vOut = clamp01(inHsv.v * wHsv.v * gain);
+      if (vOut <= 0.001) return "#000000";
+
+      let hTarget;
+      if (rule === "additiveHue") {
+        hTarget = (inHsv.h + wHsv.h) % 360;
+      } else {
+        // Triad Interference Conjugation: (720 - h_in - h_weight) % 360
+        // Note: Red(0) * Blue(240) = 120(Green); Blue(240) * Green(120) = 0(Red); Red(0) * Red(0) = 0(Red)
+        hTarget = (720 - inHsv.h - wHsv.h) % 360;
+      }
+
+      const hChromatic = lerpAngle(inHsv.h, hTarget, wHsv.s);
+      const hOut = lerpAngle(wHsv.h, hChromatic, Math.min(1, inHsv.s * 4));
+      const sOut = inHsv.s * (1 - wHsv.s) + wHsv.s * (1 - inHsv.s) + (inHsv.s * wHsv.s) * Math.max(inHsv.s, wHsv.s);
+
+      return rgbToHex(hsvToRgb(hOut, sOut, vOut));
+    }
+
+    /**
+     * Additive optical summation + Bias color
+     * Preserves exact chromaticity ratios when total energy exceeds 1.0
+     */
+    function addOpticalColors(hexList, biasHex) {
+      let r = 0, g = 0, b = 0;
+      for (const hex of hexList) {
+        const rgb = hexToRgb(hex);
+        r += rgb[0];
+        g += rgb[1];
+        b += rgb[2];
+      }
+      const biasRgb = hexToRgb(biasHex);
+      r += biasRgb[0];
+      g += biasRgb[1];
+      b += biasRgb[2];
+
+      const maxC = Math.max(r, g, b);
+      if (maxC > 1) {
+        r /= maxC;
+        g /= maxC;
+        b /= maxC;
+      }
+      return rgbToHex([r, g, b]);
+    }
+
+    function normalizedSigmoid(x, steepness = 5.2) {
+      const sig = t => 1 / (1 + Math.exp(-steepness * (t - 0.5)));
+      const s0 = sig(0);
+      const s1 = sig(1);
+      return clamp01((sig(x) - s0) / (s1 - s0));
+    }
+
+    /**
+     * Optical Nonlinearity controlled by the Neuron's Nonlinearity Color
+     */
+    function applyColorNonlinearity(sumHex, nlHex, mode) {
+      const sumRgb = hexToRgb(sumHex);
+      const nlRgb = hexToRgb(nlHex);
+
+      if (mode === "opticalRelu") {
+        // Nonlinearity color sets channel pass-band & optical threshold
+        const out = [0, 1, 2].map(i => {
+          const threshold = (1 - nlRgb[i]) * 0.45;
+          const active = Math.max(0, sumRgb[i] - threshold);
+          const denom = Math.max(0.2, 1 - threshold);
+          return clamp01((active / denom) * (0.25 + 0.75 * nlRgb[i]));
+        });
+        return rgbToHex(out);
+      }
+
+      if (mode === "resonantGate") {
+        const sumHsv = rgbToHsv(sumRgb);
+        const nlHsv = rgbToHsv(nlRgb);
+        const rad = ((sumHsv.h - nlHsv.h) * Math.PI) / 180;
+        const cosineSim = 0.5 + 0.5 * Math.cos(rad); // 1 when aligned, 0 when complementary
+        const resonance = (1 - nlHsv.s) + nlHsv.s * (0.15 + 0.85 * cosineSim);
+        const gatedV = normalizedSigmoid(sumHsv.v * resonance * nlHsv.v, 5.5);
+        return rgbToHex(hsvToRgb(sumHsv.h, sumHsv.s, gatedV));
+      }
+
+      // Default: Dichroic Sigmoid (smooth optical S-curve modulated by nonlinearity color spectrum)
+      return rgbToHex([
+        normalizedSigmoid(sumRgb[0]) * nlRgb[0],
+        normalizedSigmoid(sumRgb[1]) * nlRgb[1],
+        normalizedSigmoid(sumRgb[2]) * nlRgb[2]
+      ]);
+    }
+
+    // =========================================================================
+    // 2. NETWORK STATE & PRESETS
+    // =========================================================================
+
+    let state = {
+      layers: [], // [{ id, name, type: 'input'|'hidden'|'output', neurons: [neuronId...] }]
+      neurons: {}, // id -> { id, layerIdx, label, color, bias, nonlinearity, sumColor, outColor }
+      weights: [], // [{ id, from, to, color, gain, outColor }]
+      selected: null, // { kind: 'neuron'|'weight', id }
+      connectMode: { active: false, fromId: null },
+      multRule: "triad",
+      nlMode: "dichroicSigmoid",
+      animatePhotons: true,
+      nextId: 1
+    };
+
+    function genId(prefix) {
+      return `${prefix}_${state.nextId++}`;
+    }
+
+    function createNeuron(label, opts = {}) {
+      const id = genId("n");
+      state.neurons[id] = {
+        id,
+        label,
+        color: opts.color || "#0000ff",         // used if input neuron
+        bias: opts.bias || "#000000",           // used if hidden/output
+        nonlinearity: opts.nonlinearity || "#ffffff",
+        sumColor: "#000000",
+        outColor: "#000000"
+      };
+      return id;
+    }
+
+    function createWeight(fromId, toId, color = "#ffffff", gain = 1.0) {
+      const existing = state.weights.find(w => w.from === fromId && w.to === toId);
+      if (existing) return { created: false, weight: existing };
+      const w = {
+        id: genId("w"),
+        from: fromId,
+        to: toId,
+        color,
+        gain,
+        outColor: "#000000"
+      };
+      state.weights.push(w);
+      return { created: true, weight: w };
+    }
+
+    function loadPreset(name) {
+      state.layers = [];
+      state.neurons = {};
+      state.weights = [];
+      state.selected = null;
+      state.connectMode = { active: false, fromId: null };
+      state.nextId = 1;
+
+      if (name === "redBlueGreen") {
+        const i1 = createNeuron("In 1", { color: "#0000ff" }); // Blue
+        const i2 = createNeuron("In 2", { color: "#00ff00" }); // Green
+        const h1 = createNeuron("H 1", { bias: "#000000", nonlinearity: "#ffffff" });
+        const h2 = createNeuron("H 2", { bias: "#000000", nonlinearity: "#ffffff" });
+        const o1 = createNeuron("Out 1", { bias: "#000000", nonlinearity: "#ffffff" });
+
+        state.layers = [
+          { id: genId("L"), name: "Input", type: "input", neurons: [i1, i2] },
+          { id: genId("L"), name: "Hidden 1", type: "hidden", neurons: [h1, h2] },
+          { id: genId("L"), name: "Output", type: "output", neurons: [o1] }
+        ];
+
+        // Blue * Strong Red = Green; Green * Strong Red = Blue
+        const w1 = createWeight(i1, h1, "#ff0000", 1.0).weight;
+        createWeight(i2, h2, "#ff0000", 1.0);
+        createWeight(h1, o1, "#ffffff", 1.0);
+        createWeight(h2, o1, "#ffffff", 1.0);
+
+        state.selected = { kind: "weight", id: w1.id };
+      } else if (name === "rgbMixer") {
+        const i1 = createNeuron("Red Beam", { color: "#ff0000" });
+        const i2 = createNeuron("Green Beam", { color: "#00ff00" });
+        const i3 = createNeuron("Blue Beam", { color: "#0000ff" });
+        const o1 = createNeuron("Mixer Out", { bias: "#000000", nonlinearity: "#ffffff" });
+
+        state.layers = [
+          { id: genId("L"), name: "Input", type: "input", neurons: [i1, i2, i3] },
+          { id: genId("L"), name: "Output", type: "output", neurons: [o1] }
+        ];
+
+        createWeight(i1, o1, "#ffffff", 1.0);
+        createWeight(i2, o1, "#ffffff", 1.0);
+        createWeight(i3, o1, "#ffffff", 1.0);
+        state.selected = { kind: "neuron", id: o1 };
+      } else if (name === "prismCascade") {
+        const i1 = createNeuron("In 1", { color: "#0000ff" });
+        const i2 = createNeuron("In 2", { color: "#ff0000" });
+        const i3 = createNeuron("In 3", { color: "#ffff00" });
+
+        const h1a = createNeuron("H1-A", { bias: "#000000", nonlinearity: "#ffffff" });
+        const h1b = createNeuron("H1-B", { bias: "#180a00", nonlinearity: "#ffd080" });
+        const h1c = createNeuron("H1-C", { bias: "#000000", nonlinearity: "#80ffff" });
+
+        const h2a = createNeuron("H2-A", { bias: "#000000", nonlinearity: "#ffffff" });
+        const h2b = createNeuron("H2-B", { bias: "#001020", nonlinearity: "#ff80ff" });
+
+        const o1 = createNeuron("Out 1", { bias: "#000000", nonlinearity: "#ffffff" });
+        const o2 = createNeuron("Out 2", { bias: "#000000", nonlinearity: "#ffffff" });
+
+        state.layers = [
+          { id: genId("L"), name: "Input", type: "input", neurons: [i1, i2, i3] },
+          { id: genId("L"), name: "Hidden 1", type: "hidden", neurons: [h1a, h1b, h1c] },
+          { id: genId("L"), name: "Hidden 2", type: "hidden", neurons: [h2a, h2b] },
+          { id: genId("L"), name: "Output", type: "output", neurons: [o1, o2] }
+        ];
+
+        createWeight(i1, h1a, "#ff0000", 1.0);
+        createWeight(i2, h1b, "#00ff00", 1.0);
+        createWeight(i3, h1b, "#0000ff", 0.7);
+        createWeight(i2, h1c, "#0000ff", 1.0);
+        createWeight(i3, h1c, "#ffffff", 0.8);
+
+        createWeight(h1a, h2a, "#ffffff", 1.0);
+        createWeight(h1b, h2a, "#ff00ff", 0.9);
+        createWeight(h1b, h2b, "#00ffff", 1.0);
+        createWeight(h1c, h2b, "#ffff00", 0.9);
+
+        createWeight(h2a, o1, "#ffffff", 1.0);
+        createWeight(h2b, o1, "#ff4400", 0.8);
+        createWeight(h2a, o2, "#0088ff", 0.9);
+        createWeight(h2b, o2, "#ffffff", 1.0);
+
+        state.selected = { kind: "neuron", id: o1 };
+      } else {
+        const i1 = createNeuron("In 1", { color: "#0000ff" });
+        const o1 = createNeuron("Out 1", { bias: "#000000", nonlinearity: "#ffffff" });
+        state.layers = [
+          { id: genId("L"), name: "Input", type: "input", neurons: [i1] },
+          { id: genId("L"), name: "Output", type: "output", neurons: [o1] }
+        ];
+        const w = createWeight(i1, o1, "#ff0000", 1.0).weight;
+        state.selected = { kind: "weight", id: w.id };
+      }
+
+      recomputeAndRender();
+    }
+
+    // =========================================================================
+    // 3. FORWARD PROPAGATION
+    // =========================================================================
+
+    function getNeuronLayerIndex(neuronId) {
+      return state.layers.findIndex(L => L.neurons.includes(neuronId));
+    }
+
+    function forwardPropagate() {
+      // Rename hidden layers sequentially for clarity
+      let hiddenCount = 1;
+      for (const layer of state.layers) {
+        if (layer.type === "hidden") {
+          layer.name = `Hidden ${hiddenCount++}`;
+        }
+      }
+
+      // Layer 0: Input neurons emit their user-set color
+      if (state.layers.length > 0) {
+        for (const nid of state.layers[0].neurons) {
+          const n = state.neurons[nid];
+          n.sumColor = n.color;
+          n.outColor = n.color;
+        }
+      }
+
+      // Subsequent layers: multiply incoming weights, sum with bias, apply nonlinearity
+      for (let li = 1; li < state.layers.length; li++) {
+        for (const nid of state.layers[li].neurons) {
+          const n = state.neurons[nid];
+          const incoming = state.weights.filter(w => w.to === nid);
+          const signalColors = [];
+
+          for (const w of incoming) {
+            const src = state.neurons[w.from];
+            w.outColor = multiplyOpticalColors(src.outColor, w.color, w.gain, state.multRule);
+            signalColors.push(w.outColor);
+          }
+
+          n.sumColor = addOpticalColors(signalColors, n.bias);
+          n.outColor = applyColorNonlinearity(n.sumColor, n.nonlinearity, state.nlMode);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 4. ARCHITECTURE MUTATIONS
+    // =========================================================================
+
+    function addNeuronToLayer(layerIndex) {
+      const layer = state.layers[layerIndex];
+      if (!layer) return;
+
+      const idx = layer.neurons.length + 1;
+      const prefix = layer.type === "input" ? "In" : layer.type === "output" ? "Out" : `H${layerIndex}`;
+      const randomPalette = ["#0000ff", "#ff0000", "#00ff00", "#00ffff", "#ff00ff", "#ffff00"];
+      const defaultInput = randomPalette[(idx - 1) % randomPalette.length];
+
+      const nid = createNeuron(`${prefix} ${idx}`, {
+        color: defaultInput,
+        bias: "#000000",
+        nonlinearity: "#ffffff"
+      });
+      layer.neurons.push(nid);
+
+      // Auto-wire lightly if adjacent layers have single/few nodes? No, give user full control + optional 1-click auto-wire,
+      // OR auto-wire to nearest neighbor if desired? Let's auto-wire if it's a hidden/output neuron?
+      // Actually, connecting a single neutral weight from previous layer's first node or leaving unconnected?
+      // Better: leave weights explicit or provide an instant "Auto-Connect" button in inspector, AND show toast!
+      state.selected = { kind: "neuron", id: nid };
+      showToast(`Added neuron "${state.neurons[nid].label}". Use "+ Add Weight" or "Auto-Connect" in the inspector.`);
+      recomputeAndRender();
+    }
+
+    function autoConnectNeuron(neuronId) {
+      const li = getNeuronLayerIndex(neuronId);
+      let added = 0;
+      if (li > 0) {
+        for (const prevId of state.layers[li - 1].neurons) {
+          if (createWeight(prevId, neuronId, "#ffffff", 1.0).created) added++;
+        }
+      }
+      if (li < state.layers.length - 1) {
+        for (const nextId of state.layers[li + 1].neurons) {
+          if (createWeight(neuronId, nextId, "#ffffff", 1.0).created) added++;
+        }
+      }
+      showToast(added > 0 ? `Connected ${added} optical weight(s) to neighbors.` : "Already connected to all adjacent neurons.");
+      recomputeAndRender();
+    }
+
+    function deleteNeuron(neuronId) {
+      const li = getNeuronLayerIndex(neuronId);
+      if (li === -1) return;
+      const layer = state.layers[li];
+
+      if (layer.neurons.length <= 1) {
+        showToast("Each layer must keep at least 1 neuron.");
+        return;
+      }
+
+      layer.neurons = layer.neurons.filter(id => id !== neuronId);
+      state.weights = state.weights.filter(w => w.from !== neuronId && w.to !== neuronId);
+      delete state.neurons[neuronId];
+
+      if (state.selected && state.selected.id === neuronId) {
+        state.selected = { kind: "neuron", id: layer.neurons[0] };
+      }
+      recomputeAndRender();
+    }
+
+    function addHiddenLayer() {
+      const insertIdx = Math.max(1, state.layers.length - 1);
+      const nid = createNeuron(`H${insertIdx} 1`, { bias: "#000000", nonlinearity: "#ffffff" });
+      const newLayer = {
+        id: genId("L"),
+        name: `Hidden ${insertIdx}`,
+        type: "hidden",
+        neurons: [nid]
+      };
+      state.layers.splice(insertIdx, 0, newLayer);
+
+      // Connect previous layer's first neuron -> new neuron -> next layer's first neuron for continuity
+      const prevLayer = state.layers[insertIdx - 1];
+      const nextLayer = state.layers[insertIdx + 1];
+      if (prevLayer.neurons.length > 0) {
+        createWeight(prevLayer.neurons[0], nid, "#ffffff", 1.0);
+      }
+      if (nextLayer.neurons.length > 0) {
+        createWeight(nid, nextLayer.neurons[0], "#ffffff", 1.0);
+      }
+
+      state.selected = { kind: "neuron", id: nid };
+      showToast("Added new hidden optical layer.");
+      recomputeAndRender();
+    }
+
+    function removeLastHiddenLayer() {
+      const hiddenIndices = state.layers
+        .map((l, idx) => (l.type === "hidden" ? idx : -1))
+        .filter(idx => idx !== -1);
+
+      if (hiddenIndices.length === 0) {
+        showToast("No hidden layers left to remove.");
+        return;
+      }
+
+      const removeIdx = hiddenIndices[hiddenIndices.length - 1];
+      const removed = state.layers[removeIdx];
+      const removedSet = new Set(removed.neurons);
+
+      state.weights = state.weights.filter(w => !removedSet.has(w.from) && !removedSet.has(w.to));
+      for (const nid of removed.neurons) delete state.neurons[nid];
+      state.layers.splice(removeIdx, 1);
+
+      if (state.selected && removedSet.has(state.selected.id)) {
+        state.selected = null;
+      }
+      showToast("Removed hidden layer.");
+      recomputeAndRender();
+    }
+
+    function deleteWeight(weightId) {
+      state.weights = state.weights.filter(w => w.id !== weightId);
+      if (state.selected && state.selected.id === weightId) {
+        state.selected = null;
+      }
+      recomputeAndRender();
+    }
+
+    function toggleConnectMode(forceOff = false) {
+      if (forceOff || state.connectMode.active) {
+        state.connectMode = { active: false, fromId: null };
+      } else {
+        state.connectMode = { active: true, fromId: null };
+      }
+      updateConnectModeUI();
+      renderSvg();
+    }
+
+    function updateConnectModeUI() {
+      const btn = document.getElementById("connectModeBtn");
+      const banner = document.getElementById("modeBanner");
+      const text = document.getElementById("modeBannerText");
+
+      if (state.connectMode.active) {
+        btn.classList.add("active-mode");
+        banner.classList.add("visible");
+        if (!state.connectMode.fromId) {
+          text.textContent = "Step 1: Click a SOURCE neuron (any layer except Output)";
+        } else {
+          const srcName = state.neurons[state.connectMode.fromId]?.label || "Source";
+          text.textContent = `Step 2: Click a TARGET neuron in a later layer than "${srcName}"`;
+        }
+      } else {
+        btn.classList.remove("active-mode");
+        banner.classList.remove("visible");
+      }
+    }
+
+    function handleNodeClick(neuronId) {
+      if (state.connectMode.active) {
+        const clickedLayer = getNeuronLayerIndex(neuronId);
+        if (!state.connectMode.fromId) {
+          if (clickedLayer >= state.layers.length - 1) {
+            showToast("Output layer neurons cannot be a weight source. Pick an earlier layer.");
+            return;
+          }
+          state.connectMode.fromId = neuronId;
+          updateConnectModeUI();
+          renderSvg();
+        } else {
+          const fromLayer = getNeuronLayerIndex(state.connectMode.fromId);
+          if (clickedLayer <= fromLayer) {
+            showToast("Target neuron must be in a later layer (feed-forward).");
+            return;
+          }
+          const res = createWeight(state.connectMode.fromId, neuronId, "#ff0000", 1.0);
+          state.connectMode = { active: false, fromId: null };
+          state.selected = { kind: "weight", id: res.weight.id };
+          updateConnectModeUI();
+          showToast(res.created ? "Created new colored weight!" : "Weight already exists — selected it for editing.");
+          recomputeAndRender();
+        }
+        return;
+      }
+
+      state.selected = { kind: "neuron", id: neuronId };
+      renderSvg();
+      renderInspector();
+    }
+
+    function handleWeightClick(weightId) {
+      if (state.connectMode.active) toggleConnectMode(true);
+      state.selected = { kind: "weight", id: weightId };
+      renderSvg();
+      renderInspector();
+    }
+
+    // =========================================================================
+    // 5. SVG RENDERER
+    // =========================================================================
+
+    const SVG_NS = "http://www.w3.org/2000/svg";
+
+    function svgEl(tag, attrs = {}, parent = null) {
+      const el = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        el.setAttribute(k, v);
+      }
+      if (parent) parent.appendChild(el);
+      return el;
+    }
+
+    function midpoint(a, b) {
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    }
+
+    function computeLayout() {
+      const wrap = document.getElementById("canvasWrap");
+      const minW = Math.max(780, wrap.clientWidth || 780);
+      const minH = Math.max(520, wrap.clientHeight || 520);
+
+      const numLayers = state.layers.length;
+      const maxNeurons = Math.max(1, ...state.layers.map(l => l.neurons.length));
+
+      const width = Math.max(minW, numLayers * 250 + 80);
+      const height = Math.max(minH, maxNeurons * 116 + 130);
+
+      const xPad = 125;
+      const yTop = 78;
+      const yBottom = 56;
+      const usableW = width - xPad * 2;
+      const usableH = height - yTop - yBottom;
+
+      const positions = {};
+      const layerXs = [];
+
+      for (let li = 0; li < numLayers; li++) {
+        const x = numLayers === 1 ? width / 2 : xPad + (li / (numLayers - 1)) * usableW;
+        layerXs.push(x);
+        const neurons = state.layers[li].neurons;
+        const count = neurons.length;
+        for (let ni = 0; ni < count; ni++) {
+          const y = count === 1
+            ? yTop + usableH / 2
+            : yTop + ((ni + 0.5) / count) * usableH;
+          positions[neurons[ni]] = { x, y, layerIdx: li };
+        }
+      }
+
+      return { width, height, positions, layerXs };
+    }
+
+    function renderSvg() {
+      const svg = document.getElementById("networkSvg");
+      svg.innerHTML = "";
+
+      const { width, height, positions, layerXs } = computeLayout();
+      svg.setAttribute("width", width);
+      svg.setAttribute("height", height);
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+
+      // Defs for glow filters
+      const defs = svgEl("defs", {}, svg);
+      const glow = svgEl("filter", { id: "softGlow", x: "-50%", y: "-50%", width: "200%", height: "200%" }, defs);
+      svgEl("feGaussianBlur", { stdDeviation: "4.5", result: "blur" }, glow);
+      const merge = svgEl("feMerge", {}, glow);
+      svgEl("feMergeNode", { in: "blur" }, merge);
+      svgEl("feMergeNode", { in: "SourceGraphic" }, merge);
+
+      const edgesLayer = svgEl("g", { id: "edgesLayer" }, svg);
+      const nodesLayer = svgEl("g", { id: "nodesLayer" }, svg);
+      const headersLayer = svgEl("g", { id: "headersLayer" }, svg);
+
+      // Layer Headers & "+ Neuron" buttons
+      state.layers.forEach((layer, li) => {
+        const x = layerXs[li];
+        const headerG = svgEl("g", {}, headersLayer);
+
+        const title = svgEl("text", {
+          x,
+          y: 26,
+          "text-anchor": "middle",
+          fill: "#9aa8c7",
+          "font-size": "12",
+          "font-weight": "700",
+          "letter-spacing": "0.6"
+        }, headerG);
+        title.textContent = layer.name.toUpperCase();
+
+        const btnG = svgEl("g", { class: "svg-btn" }, headerG);
+        svgEl("rect", {
+          x: x - 40,
+          y: 34,
+          width: 80,
+          height: 22,
+          rx: 11,
+          fill: "#151b2b",
+          stroke: "#2d3a5c",
+          "stroke-width": 1.2
+        }, btnG);
+        const btnText = svgEl("text", {
+          x,
+          y: 49,
+          "text-anchor": "middle",
+          fill: "#cfe3ff",
+          "font-size": "11",
+          "font-weight": "600"
+        }, btnG);
+        btnText.textContent = "+ Neuron";
+        btnG.addEventListener("click", () => addNeuronToLayer(li));
+      });
+
+      // Render Weights (Optical Waveguides + Crystal Prism Badges)
+      for (const w of state.weights) {
+        const pFrom = positions[w.from];
+        const pTo = positions[w.to];
+        if (!pFrom || !pTo) continue;
+
+        const srcNeuron = state.neurons[w.from];
+        const isSelected = state.selected && state.selected.kind === "weight" && state.selected.id === w.id;
+
+        const span = pTo.layerIdx - pFrom.layerIdx;
+        const dx = pTo.x - pFrom.x;
+        const arch = span > 1 ? -55 * (span - 1) : 0;
+
+        const p0 = { x: pFrom.x + 26, y: pFrom.y };
+        const p3 = { x: pTo.x - 26, y: pTo.y };
+        const p1 = { x: p0.x + dx * 0.42, y: p0.y + arch };
+        const p2 = { x: p0.x + dx * 0.58, y: p3.y + arch };
+
+        // Exact De Casteljau split at t = 0.5 so Left Beam = Source Color, Right Beam = Multiplied Color
+        const q0 = midpoint(p0, p1);
+        const q1 = midpoint(p1, p2);
+        const q2 = midpoint(p2, p3);
+        const r0 = midpoint(q0, q1);
+        const r1 = midpoint(q1, q2);
+        const midPt = midpoint(r0, r1);
+
+        const dIn = `M ${p0.x} ${p0.y} C ${q0.x} ${q0.y}, ${r0.x} ${r0.y}, ${midPt.x} ${midPt.y}`;
+        const dOut = `M ${midPt.x} ${midPt.y} C ${r1.x} ${r1.y}, ${q2.x} ${q2.y}, ${p3.x} ${p3.y}`;
+
+        const eg = svgEl("g", { class: "edge-group" }, edgesLayer);
+        eg.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          handleWeightClick(w.id);
+        });
+
+        // Invisible wide hit-area
+        svgEl("path", {
+          d: `${dIn} M ${midPt.x} ${midPt.y} C ${r1.x} ${r1.y}, ${q2.x} ${q2.y}, ${p3.x} ${p3.y}`,
+          fill: "none",
+          stroke: "transparent",
+          "stroke-width": 16
+        }, eg);
+
+        if (isSelected) {
+          svgEl("path", {
+            d: dIn,
+            fill: "none",
+            stroke: "#ffffff",
+            "stroke-opacity": 0.45,
+            "stroke-width": 9,
+            "stroke-linecap": "round"
+          }, eg);
+          svgEl("path", {
+            d: dOut,
+            fill: "none",
+            stroke: "#ffffff",
+            "stroke-opacity": 0.45,
+            "stroke-width": 9,
+            "stroke-linecap": "round"
+          }, eg);
+        }
+
+        const inDim = srcNeuron.outColor === "#000000";
+        const outDim = w.outColor === "#000000";
+
+        const pathIn = svgEl("path", {
+          id: `path-in-${w.id}`,
+          d: dIn,
+          fill: "none",
+          stroke: inDim ? "#2b3348" : srcNeuron.outColor,
+          "stroke-width": isSelected ? 4 : 3,
+          "stroke-opacity": inDim ? 0.55 : 0.85,
+          "stroke-dasharray": inDim ? "4 4" : "none"
+        }, eg);
+
+        const pathOut = svgEl("path", {
+          id: `path-out-${w.id}`,
+          d: dOut,
+          fill: "none",
+          stroke: outDim ? "#2b3348" : w.outColor,
+          "stroke-width": isSelected ? 4.5 : 3.5,
+          "stroke-opacity": outDim ? 0.55 : 0.95,
+          "stroke-dasharray": outDim ? "4 4" : "none",
+          filter: outDim ? "" : "url(#softGlow)"
+        }, eg);
+
+        // Animated light photons
+        if (state.animatePhotons) {
+          if (!inDim) {
+            const c1 = svgEl("circle", { r: 3.4, fill: srcNeuron.outColor, filter: "url(#softGlow)" }, eg);
+            const am1 = svgEl("animateMotion", { dur: "1.5s", repeatCount: "indefinite" }, c1);
+            svgEl("mpath", { href: `#path-in-${w.id}` }, am1);
+          }
+          if (!outDim) {
+            const c2 = svgEl("circle", { r: 3.8, fill: w.outColor, filter: "url(#softGlow)" }, eg);
+            const am2 = svgEl("animateMotion", { dur: "1.5s", begin: "0.75s", repeatCount: "indefinite" }, c2);
+            svgEl("mpath", { href: `#path-out-${w.id}` }, am2);
+          }
+        }
+
+        // Weight Optical Crystal Badge at midpoint
+        const badgeG = svgEl("g", {
+          transform: `translate(${midPt.x}, ${midPt.y})`
+        }, eg);
+
+        svgEl("polygon", {
+          points: "0,-11 11,0 0,11 -11,0",
+          fill: w.color,
+          stroke: isSelected ? "#ffffff" : "#94a3c8",
+          "stroke-width": isSelected ? 2.4 : 1.4,
+          filter: w.color !== "#000000" ? "url(#softGlow)" : ""
+        }, badgeG);
+
+        if (Math.abs(w.gain - 1) > 0.05) {
+          const gTxt = svgEl("text", {
+            x: 0,
+            y: -15,
+            "text-anchor": "middle",
+            fill: "#a8b7d9",
+            "font-size": "9",
+            "font-family": "ui-monospace, monospace"
+          }, badgeG);
+          gTxt.textContent = `×${w.gain.toFixed(1)}`;
+        }
+      }
+
+      // Render Neurons
+      for (let li = 0; li < state.layers.length; li++) {
+        const layer = state.layers[li];
+        for (const nid of layer.neurons) {
+          const n = state.neurons[nid];
+          const pos = positions[nid];
+          const isSelected = state.selected && state.selected.kind === "neuron" && state.selected.id === nid;
+          const isConnectSource = state.connectMode.active && state.connectMode.fromId === nid;
+          const isValidTarget = state.connectMode.active && state.connectMode.fromId &&
+            li > getNeuronLayerIndex(state.connectMode.fromId);
+
+          const ng = svgEl("g", {
+            class: "node-group",
+            transform: `translate(${pos.x}, ${pos.y})`
+          }, nodesLayer);
+
+          ng.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            handleNodeClick(nid);
+          });
+
+          // Hover / Selection / Connect-target halo
+          svgEl("circle", {
+            class: "node-hover-ring",
+            r: 31,
+            fill: "none",
+            stroke: isConnectSource ? "#38e59c" : isValidTarget ? "#38e59c" : "#ffffff",
+            "stroke-width": isSelected || isConnectSource ? 2.5 : 1.5,
+            "stroke-dasharray": isValidTarget ? "4 3" : "none",
+            opacity: isSelected || isConnectSource || isValidTarget ? 0.95 : 0
+          }, ng);
+
+          // Outer glow in output color
+          if (n.outColor !== "#000000") {
+            svgEl("circle", {
+              r: 26,
+              fill: n.outColor,
+              opacity: 0.28,
+              filter: "url(#softGlow)"
+            }, ng);
+          }
+
+          if (layer.type === "input") {
+            // Input emitter circle
+            svgEl("circle", {
+              r: 23,
+              fill: n.outColor,
+              stroke: isSelected ? "#ffffff" : "#7486b0",
+              "stroke-width": isSelected ? 2.6 : 1.8
+            }, ng);
+
+            const tag = svgEl("text", {
+              x: 0,
+              y: 4,
+              "text-anchor": "middle",
+              fill: contrastText(n.outColor),
+              "font-size": "9",
+              "font-weight": "700"
+            }, ng);
+            tag.textContent = "IN";
+          } else {
+            // Hidden / Output optical chamber:
+            // Outer ring = Pre-activation Sum (signals + bias)
+            svgEl("circle", {
+              r: 24,
+              fill: "#0b0f1a",
+              stroke: n.sumColor === "#000000" ? "#455377" : n.sumColor,
+              "stroke-width": 4.2
+            }, ng);
+
+            // Inner core = Post-Nonlinearity Output Color
+            svgEl("circle", {
+              r: 18,
+              fill: n.outColor,
+              stroke: "#1c2336",
+              "stroke-width": 1.5
+            }, ng);
+
+            // Tiny Bias dot (top-left) & Nonlinearity crystal dot (top-right)
+            svgEl("circle", {
+              cx: -17,
+              cy: -17,
+              r: 5.5,
+              fill: n.bias,
+              stroke: "#c7d4f2",
+              "stroke-width": 1.1
+            }, ng).appendChild(svgEl("title")).textContent = `Bias: ${n.bias}`;
+
+            svgEl("polygon", {
+              points: "17,-23 23,-17 17,-11 11,-17",
+              fill: n.nonlinearity,
+              stroke: "#c7d4f2",
+              "stroke-width": 1.1
+            }, ng).appendChild(svgEl("title")).textContent = `Nonlinearity: ${n.nonlinearity}`;
+          }
+
+          // Label & Hex readout below node
+          const labelTxt = svgEl("text", {
+            x: 0,
+            y: 41,
+            "text-anchor": "middle",
+            fill: "#e7eefc",
+            "font-size": "11",
+            "font-weight": "600"
+          }, ng);
+          labelTxt.textContent = n.label;
+
+          const hexTxt = svgEl("text", {
+            x: 0,
+            y: 54,
+            "text-anchor": "middle",
+            fill: "#8896b8",
+            "font-size": "10",
+            "font-family": "ui-monospace, monospace"
+          }, ng);
+          hexTxt.textContent = n.outColor.toUpperCase();
+        }
+      }
+    }
+
+    function contrastText(hex) {
+      const [r, g, b] = hexToRgb(hex);
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      return lum > 0.55 ? "#0b0e17" : "#f4f7ff";
+    }
+
+    // =========================================================================
+    // 6. INSPECTOR PANEL
+    // =========================================================================
+
+    function buildColorPickerBlock(title, currentHex, onChange) {
+      const wrap = document.createElement("div");
+      wrap.className = "color-control";
+
+      const row = document.createElement("div");
+      row.className = "color-row";
+
+      const picker = document.createElement("input");
+      picker.type = "color";
+      picker.value = currentHex;
+
+      const hexInput = document.createElement("input");
+      hexInput.type = "text";
+      hexInput.className = "hex-input";
+      hexInput.value = currentHex.toUpperCase();
+
+      const swatches = document.createElement("div");
+      swatches.className = "swatches";
+
+      const rgb = hexToRgb(currentHex).map(v => Math.round(v * 255));
+      const sliders = ["R", "G", "B"].map((ch, idx) => {
+        const sRow = document.createElement("div");
+        sRow.className = "slider-row";
+        const lbl = document.createElement("span");
+        lbl.textContent = ch;
+        const range = document.createElement("input");
+        range.type = "range";
+        range.min = 0;
+        range.max = 255;
+        range.value = rgb[idx];
+        const valSpan = document.createElement("span");
+        valSpan.textContent = rgb[idx];
+        sRow.append(lbl, range, valSpan);
+        return { sRow, range, valSpan };
+      });
+
+      function applyHex(nextHex, skipInput = false) {
+        if (!/^#[0-9a-fA-F]{6}$/.test(nextHex)) return;
+        picker.value = nextHex;
+        if (!skipInput) hexInput.value = nextHex.toUpperCase();
+        const nextRgb = hexToRgb(nextHex).map(v => Math.round(v * 255));
+        sliders.forEach((s, i) => {
+          s.range.value = nextRgb[i];
+          s.valSpan.textContent = nextRgb[i];
+        });
+        onChange(nextHex.toLowerCase());
+      }
+
+      picker.addEventListener("input", () => applyHex(picker.value));
+      hexInput.addEventListener("change", () => {
+        let v = hexInput.value.trim();
+        if (!v.startsWith("#")) v = "#" + v;
+        applyHex(v, true);
+      });
+
+      sliders.forEach((s) => {
+        s.range.addEventListener("input", () => {
+          const r = Number(sliders[0].range.value) / 255;
+          const g = Number(sliders[1].range.value) / 255;
+          const b = Number(sliders[2].range.value) / 255;
+          applyHex(rgbToHex([r, g, b]));
+        });
+      });
+
+      for (const sw of PRESET_SWATCHES) {
+        const b = document.createElement("button");
+        b.className = "swatch-btn";
+        b.style.background = sw;
+        b.title = describeHue(hexToRgb(sw));
+        b.addEventListener("click", () => applyHex(sw));
+        swatches.appendChild(b);
+      }
+
+      row.append(picker, hexInput);
+      wrap.append(row, swatches);
+      sliders.forEach(s => wrap.appendChild(s.sRow));
+      return wrap;
+    }
+
+    function makeChip(hex, textOverride = null) {
+      const span = document.createElement("span");
+      span.className = "chip";
+      const dot = document.createElement("span");
+      dot.className = "chip-dot";
+      dot.style.background = hex;
+      const lbl = document.createElement("span");
+      lbl.textContent = textOverride || `${hex.toUpperCase()} (${describeHue(hexToRgb(hex))})`;
+      span.append(dot, lbl);
+      return span;
+    }
+
+    function renderInspector() {
+      const panel = document.getElementById("inspector");
+      panel.innerHTML = "";
+
+      if (!state.selected) {
+        const card = document.createElement("div");
+        card.className = "panel-card";
+        card.innerHTML = `
+          <div class="panel-title">Optical Inspector <span class="badge">Ready</span></div>
+          <p class="hint">
+            Click any <strong>Neuron</strong> or <strong>Weight Crystal (◆)</strong> on the canvas to edit its color, bias, or nonlinearity.
+          </p>
+        `;
+        panel.appendChild(card);
+        panel.appendChild(buildLegendCard());
+        return;
+      }
+
+      if (state.selected.kind === "weight") {
+        const w = state.weights.find(item => item.id === state.selected.id);
+        if (!w) return;
+        const src = state.neurons[w.from];
+        const dst = state.neurons[w.to];
+
+        const card = document.createElement("div");
+        card.className = "panel-card";
+
+        const title = document.createElement("div");
+        title.className = "panel-title";
+        title.innerHTML = `<span>Weight Synapse</span><span class="badge">${src.label} → ${dst.label}</span>`;
+        card.appendChild(title);
+
+        // Live optical equation
+        const eq = document.createElement("div");
+        eq.className = "equation-box";
+        eq.id = "weightEquationBox";
+        const updateEq = () => {
+          eq.innerHTML = "";
+          const l1 = document.createElement("div");
+          l1.className = "eq-line";
+          l1.append("Input ", makeChip(src.outColor), " × Weight ", makeChip(w.color));
+          const l2 = document.createElement("div");
+          l2.className = "eq-line";
+          l2.append("→ Signal Out ", makeChip(w.outColor));
+          eq.append(l1, l2);
+        };
+        updateEq();
+        card.appendChild(eq);
+
+        // Color picker
+        const cTitle = document.createElement("div");
+        cTitle.className = "panel-title";
+        cTitle.textContent = "Weight Color";
+        card.appendChild(cTitle);
+
+        card.appendChild(buildColorPickerBlock("Weight Color", w.color, (hex) => {
+          w.color = hex;
+          forwardPropagate();
+          renderSvg();
+          updateEq();
+        }));
+
+        // Optical Gain slider
+        const gainRow = document.createElement("div");
+        gainRow.className = "slider-row";
+        gainRow.style.gridTemplateColumns = "46px 1fr 38px";
+        const gLbl = document.createElement("span");
+        gLbl.textContent = "Gain";
+        const gRange = document.createElement("input");
+        gRange.type = "range";
+        gRange.min = 0;
+        gRange.max = 2;
+        gRange.step = 0.05;
+        gRange.value = w.gain;
+        const gVal = document.createElement("span");
+        gVal.textContent = w.gain.toFixed(2);
+        gRange.addEventListener("input", () => {
+          w.gain = parseFloat(gRange.value);
+          gVal.textContent = w.gain.toFixed(2);
+          forwardPropagate();
+          renderSvg();
+          updateEq();
+        });
+        gainRow.append(gLbl, gRange, gVal);
+        card.appendChild(gainRow);
+
+        const delBtn = document.createElement("button");
+        delBtn.className = "danger";
+        delBtn.textContent = "Delete This Weight";
+        delBtn.addEventListener("click", () => deleteWeight(w.id));
+        card.appendChild(delBtn);
+
+        panel.appendChild(card);
+        panel.appendChild(buildLegendCard());
+        return;
+      }
+
+      // Neuron Inspector
+      const n = state.neurons[state.selected.id];
+      if (!n) return;
+      const li = getNeuronLayerIndex(n.id);
+      const layer = state.layers[li];
+
+      const card = document.createElement("div");
+      card.className = "panel-card";
+
+      const title = document.createElement("div");
+      title.className = "panel-title";
+      title.innerHTML = `<span>${n.label}</span><span class="badge">${layer.name}</span>`;
+      card.appendChild(title);
+
+      if (layer.type === "input") {
+        const sub = document.createElement("div");
+        sub.className = "panel-title";
+        sub.textContent = "Input Emitter Color";
+        card.appendChild(sub);
+
+        const liveChipWrap = document.createElement("div");
+        liveChipWrap.className = "equation-box";
+        const refreshInputChip = () => {
+          liveChipWrap.innerHTML = "";
+          const row = document.createElement("div");
+          row.className = "eq-line";
+          row.append("Emitting ", makeChip(n.color));
+          liveChipWrap.appendChild(row);
+        };
+        refreshInputChip();
+        card.appendChild(liveChipWrap);
+
+        card.appendChild(buildColorPickerBlock("Input Color", n.color, (hex) => {
+          n.color = hex;
+          forwardPropagate();
+          renderSvg();
+          refreshInputChip();
+        }));
+      } else {
+        // Hidden / Output Neuron
+        const incoming = state.weights.filter(w => w.to === n.id);
+
+        const pipelineBox = document.createElement("div");
+        pipelineBox.className = "equation-box";
+        const refreshPipeline = () => {
+          pipelineBox.innerHTML = "";
+          const r1 = document.createElement("div");
+          r1.className = "eq-line";
+          r1.append("Sum + Bias ", makeChip(n.sumColor));
+          const r2 = document.createElement("div");
+          r2.className = "eq-line";
+          r2.append("⊗ NL Filter ", makeChip(n.nonlinearity));
+          const r3 = document.createElement("div");
+          r3.className = "eq-line";
+          r3.append("→ Output ", makeChip(n.outColor));
+          pipelineBox.append(r1, r2, r3);
+        };
+        refreshPipeline();
+        card.appendChild(pipelineBox);
+
+        // Incoming signals list
+        const incTitle = document.createElement("div");
+        incTitle.className = "panel-title";
+        incTitle.innerHTML = `<span>Incoming Signals (${incoming.length})</span>`;
+        card.appendChild(incTitle);
+
+        if (incoming.length === 0) {
+          const emptyHint = document.createElement("div");
+          emptyHint.className = "hint";
+          emptyHint.textContent = "No incoming weights connected yet. Click + Add Weight or Auto-Connect below.";
+          card.appendChild(emptyHint);
+        } else {
+          const list = document.createElement("div");
+          list.className = "signal-list";
+          for (const w of incoming) {
+            const item = document.createElement("div");
+            item.className = "signal-item";
+            const left = document.createElement("span");
+            left.textContent = `${state.neurons[w.from].label} (w:${w.color})`;
+            item.append(left, makeChip(w.outColor, w.outColor.toUpperCase()));
+            item.addEventListener("click", () => handleWeightClick(w.id));
+            list.appendChild(item);
+          }
+          card.appendChild(list);
+        }
+
+        // Bias Color
+        const bTitle = document.createElement("div");
+        bTitle.className = "panel-title";
+        bTitle.textContent = "Bias Color (Additive Light)";
+        card.appendChild(bTitle);
+        card.appendChild(buildColorPickerBlock("Bias Color", n.bias, (hex) => {
+          n.bias = hex;
+          forwardPropagate();
+          renderSvg();
+          refreshPipeline();
+        }));
+
+        // Nonlinearity Color
+        const nlTitle = document.createElement("div");
+        nlTitle.className = "panel-title";
+        nlTitle.textContent = "Nonlinearity Color (Optical Crystal)";
+        card.appendChild(nlTitle);
+        card.appendChild(buildColorPickerBlock("Nonlinearity Color", n.nonlinearity, (hex) => {
+          n.nonlinearity = hex;
+          forwardPropagate();
+          renderSvg();
+          refreshPipeline();
+        }));
+      }
+
+      // Neuron actions
+      const actRow = document.createElement("div");
+      actRow.style.display = "flex";
+      actRow.style.gap = "8px";
+
+      const autoBtn = document.createElement("button");
+      autoBtn.className = "primary";
+      autoBtn.style.flex = "1";
+      autoBtn.textContent = "Auto-Connect Neighbors";
+      autoBtn.addEventListener("click", () => autoConnectNeuron(n.id));
+      actRow.appendChild(autoBtn);
+
+      if (layer.neurons.length > 1) {
+        const delBtn = document.createElement("button");
+        delBtn.className = "danger";
+        delBtn.textContent = "Delete";
+        delBtn.addEventListener("click", () => deleteNeuron(n.id));
+        actRow.appendChild(delBtn);
+      }
+
+      card.appendChild(actRow);
+      panel.appendChild(card);
+      panel.appendChild(buildLegendCard());
+    }
+
+    function buildLegendCard() {
+      const card = document.createElement("div");
+      card.className = "panel-card";
+      card.innerHTML = `
+        <div class="panel-title">Optical Color Rules</div>
+        <div class="hint">
+          <strong>Triad Interference (Default):</strong><br/>
+          • <strong>Blue</strong> × <strong>Strong Red</strong> → <strong>Green</strong><br/>
+          • <strong>Red</strong> × <strong>Strong Green</strong> → <strong>Blue</strong><br/>
+          • <strong>Green</strong> × <strong>Strong Blue</strong> → <strong>Red</strong><br/>
+          • <strong>White</strong> weight passes light unchanged; <strong>Black</strong> blocks light.
+        </div>
+        <div class="legend-grid">
+          <div>● Outer Ring: Sum + Bias</div>
+          <div>● Core: Final Output</div>
+          <div>● Top-Left Dot: Bias</div>
+          <div>◆ Top-Right: Nonlinearity</div>
+        </div>
+      `;
+      return card;
+    }
+
+    // =========================================================================
+    // 7. HELPERS & EVENT WIRING
+    // =========================================================================
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
+    }
+
+    function recomputeAndRender() {
+      forwardPropagate();
+      renderSvg();
+      renderInspector();
+    }
+
+    function randomizeNetworkColors() {
+      const palette = ["#ff0000", "#00ff00", "#0000ff", "#00ffff", "#ff00ff", "#ffff00", "#ff6600", "#ffffff"];
+      const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+      for (const nid of state.layers[0].neurons) {
+        state.neurons[nid].color = pick(palette);
+      }
+      for (const w of state.weights) {
+        w.color = pick(palette);
+      }
+      for (let li = 1; li < state.layers.length; li++) {
+        for (const nid of state.layers[li].neurons) {
+          state.neurons[nid].bias = Math.random() < 0.4 ? "#000000" : rgbToHex([
+            Math.random() * 0.25,
+            Math.random() * 0.25,
+            Math.random() * 0.25
+          ]);
+          state.neurons[nid].nonlinearity = Math.random() < 0.5 ? "#ffffff" : pick(palette);
+        }
+      }
+      recomputeAndRender();
+      showToast("Randomized input, weight, bias, and nonlinearity colors!");
+    }
+
+    document.getElementById("presetSelect").addEventListener("change", (e) => {
+      loadPreset(e.target.value);
+    });
+
+    document.getElementById("addLayerBtn").addEventListener("click", addHiddenLayer);
+    document.getElementById("removeLayerBtn").addEventListener("click", removeLastHiddenLayer);
+    document.getElementById("connectModeBtn").addEventListener("click", () => toggleConnectMode(false));
+    document.getElementById("cancelConnectBtn").addEventListener("click", () => toggleConnectMode(true));
+
+    document.getElementById("multRuleSelect").addEventListener("change", (e) => {
+      state.multRule = e.target.value;
+      recomputeAndRender();
+    });
+
+    document.getElementById("nlModeSelect").addEventListener("change", (e) => {
+      state.nlMode = e.target.value;
+      recomputeAndRender();
+    });
+
+    document.getElementById("animateToggleBtn").addEventListener("click", (e) => {
+      state.animatePhotons = !state.animatePhotons;
+      e.target.textContent = state.animatePhotons ? "Photons: ON" : "Photons: OFF";
+      e.target.classList.toggle("active-mode", state.animatePhotons);
+      renderSvg();
+    });
+
+    document.getElementById("randomizeBtn").addEventListener("click", randomizeNetworkColors);
+
+    window.addEventListener("resize", () => renderSvg());
+
+    // Boot with the Red * Blue = Green demo
+    loadPreset("redBlueGreen");
+  </script>
+</body>
+</html>

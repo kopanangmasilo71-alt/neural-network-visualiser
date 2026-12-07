@@ -1,0 +1,6 @@
+{
+  "name": "Chromatic Neural Lab",
+  "description": "Optical & Faithful Neural Network Visualizer with mathematical color encoding, matrix chromatic visualization, live parameter editing, and Windows CLI/UI model loading for ONNX, PyTorch, Keras/HDF5, and JSON.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
